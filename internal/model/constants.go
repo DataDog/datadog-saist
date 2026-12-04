@@ -15,6 +15,9 @@ const (
 	OpenAIGPT56LunaName = "openai-gpt-5.6-luna"
 	// OpenAIGPT56LunaAPIModel is the model ID sent to the OpenAI API.
 	OpenAIGPT56LunaAPIModel = "gpt-5.6-luna"
+
+	Claude55SonnetName      = "claude-sonnet-5-5"
+	Claude55SonnetInputName = "claude-5.5-sonnet"
 )
 
 // SCMCommit is the git commit hash, set at build time via ldflags.
