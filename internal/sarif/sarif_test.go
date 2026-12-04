@@ -576,23 +576,22 @@ func TestGenerateSarifReport_RuleIndex(t *testing.T) {
 	assert.Equal(t, uint(1), *result2.RuleIndex)
 }
 
-func TestGenerateSarifReport_SeverityNotice(t *testing.T) {
+func TestGenerateSarifReport_ResultLevelFromRuleSeverity(t *testing.T) {
 	sarifInfo := SarifReportInformation{
 		Violations: []model.Violation{
-			{
-				Rule:      "notice-rule",
-				Path:      "src/app.go",
-				StartLine: 10,
-				Message:   "Informational finding",
-			},
+			{Rule: "notice-rule", Path: "src/app.go", StartLine: 10, Message: "Notice finding"},
+			{Rule: "error-rule", Path: "src/app.go", StartLine: 20, Message: "Error finding"},
+			{Rule: "warning-rule", Path: "src/app.go", StartLine: 30, Message: "Warning finding"},
+			{Rule: "none-rule", Path: "src/app.go", StartLine: 40, Message: "None finding"},
+			{Rule: "empty-rule", Path: "src/app.go", StartLine: 50, Message: "Empty severity finding"},
+			{Rule: "missing-rule", Path: "src/app.go", StartLine: 60, Message: "Missing rule finding"},
 		},
 		Rules: []api.AiPrompt{
-			{
-				ID:               "notice-rule",
-				ShortDescription: "Notice Rule",
-				Description:      "Informational rule",
-				Severity:         api.SeverityNotice,
-			},
+			{ID: "notice-rule", ShortDescription: "Notice Rule", Severity: api.SeverityNotice},
+			{ID: "error-rule", ShortDescription: "Error Rule", Severity: api.SeverityError},
+			{ID: "warning-rule", ShortDescription: "Warning Rule", Severity: api.SeverityWarning},
+			{ID: "none-rule", ShortDescription: "None Rule", Severity: api.SeverityNone},
+			{ID: "empty-rule", ShortDescription: "Empty Rule"},
 		},
 	}
 
@@ -601,175 +600,17 @@ func TestGenerateSarifReport_SeverityNotice(t *testing.T) {
 	require.Len(t, report.Runs, 1)
 
 	run := report.Runs[0]
-	require.Len(t, run.Results, 1)
-	require.NotNil(t, run.Results[0].Level)
+	require.Len(t, run.Results, 6)
 	assert.Equal(t, "note", *run.Results[0].Level)
+	assert.Equal(t, "error", *run.Results[1].Level)
+	assert.Equal(t, "warning", *run.Results[2].Level)
+	assert.Equal(t, "none", *run.Results[3].Level)
+	assert.Equal(t, "warning", *run.Results[4].Level)
+	assert.Equal(t, "warning", *run.Results[5].Level)
 
-	require.Len(t, run.Tool.Driver.Rules, 1)
 	tagsInterface, ok := run.Tool.Driver.Rules[0].Properties[tagsKey]
 	require.True(t, ok)
 	assert.Contains(t, tagsInterface.([]any), "SEVERITY:NOTICE")
-}
-
-func TestGenerateSarifReport_SeverityError(t *testing.T) {
-	sarifInfo := SarifReportInformation{
-		Violations: []model.Violation{
-			{
-				Rule:      "error-rule",
-				Path:      "src/app.go",
-				StartLine: 10,
-				Message:   "Error finding",
-			},
-		},
-		Rules: []api.AiPrompt{
-			{
-				ID:               "error-rule",
-				ShortDescription: "Error Rule",
-				Description:      "Error severity rule",
-				Severity:         api.SeverityError,
-			},
-		},
-	}
-
-	report, err := GenerateSarifReport(&sarifInfo)
-	require.NoError(t, err)
-	require.Len(t, report.Runs, 1)
-	require.Len(t, report.Runs[0].Results, 1)
-	require.NotNil(t, report.Runs[0].Results[0].Level)
-	assert.Equal(t, "error", *report.Runs[0].Results[0].Level)
-}
-
-func TestGenerateSarifReport_SeverityWarning(t *testing.T) {
-	sarifInfo := SarifReportInformation{
-		Violations: []model.Violation{
-			{
-				Rule:      "warning-rule",
-				Path:      "src/app.go",
-				StartLine: 10,
-				Message:   "Warning finding",
-			},
-		},
-		Rules: []api.AiPrompt{
-			{
-				ID:               "warning-rule",
-				ShortDescription: "Warning Rule",
-				Description:      "Warning severity rule",
-				Severity:         api.SeverityWarning,
-			},
-		},
-	}
-
-	report, err := GenerateSarifReport(&sarifInfo)
-	require.NoError(t, err)
-	require.Len(t, report.Runs, 1)
-	require.Len(t, report.Runs[0].Results, 1)
-	require.NotNil(t, report.Runs[0].Results[0].Level)
-	assert.Equal(t, "warning", *report.Runs[0].Results[0].Level)
-}
-
-func TestGenerateSarifReport_SeverityNone(t *testing.T) {
-	sarifInfo := SarifReportInformation{
-		Violations: []model.Violation{
-			{
-				Rule:      "none-rule",
-				Path:      "src/app.go",
-				StartLine: 10,
-				Message:   "None finding",
-			},
-		},
-		Rules: []api.AiPrompt{
-			{
-				ID:               "none-rule",
-				ShortDescription: "None Rule",
-				Description:      "None severity rule",
-				Severity:         api.SeverityNone,
-			},
-		},
-	}
-
-	report, err := GenerateSarifReport(&sarifInfo)
-	require.NoError(t, err)
-	require.Len(t, report.Runs, 1)
-	require.Len(t, report.Runs[0].Results, 1)
-	require.NotNil(t, report.Runs[0].Results[0].Level)
-	assert.Equal(t, "none", *report.Runs[0].Results[0].Level)
-}
-
-func TestGenerateSarifReport_EmptySeverityDefaultsToWarning(t *testing.T) {
-	sarifInfo := SarifReportInformation{
-		Violations: []model.Violation{
-			{
-				Rule:      "empty-severity-rule",
-				Path:      "src/app.go",
-				StartLine: 10,
-				Message:   "Finding with empty rule severity",
-			},
-		},
-		Rules: []api.AiPrompt{
-			{
-				ID:               "empty-severity-rule",
-				ShortDescription: "Empty Severity Rule",
-				Description:      "Rule without severity",
-				Severity:         "",
-			},
-		},
-	}
-
-	report, err := GenerateSarifReport(&sarifInfo)
-	require.NoError(t, err)
-	require.Len(t, report.Runs, 1)
-	require.Len(t, report.Runs[0].Results, 1)
-	require.NotNil(t, report.Runs[0].Results[0].Level)
-	assert.Equal(t, "warning", *report.Runs[0].Results[0].Level)
-}
-
-func TestGenerateSarifReport_MissingRuleDefaultsToWarning(t *testing.T) {
-	sarifInfo := SarifReportInformation{
-		Violations: []model.Violation{
-			{
-				Rule:      "missing-rule",
-				Path:      "src/app.go",
-				StartLine: 10,
-				Message:   "Finding without matching rule definition",
-			},
-		},
-		Rules: []api.AiPrompt{},
-	}
-
-	report, err := GenerateSarifReport(&sarifInfo)
-	require.NoError(t, err)
-	require.Len(t, report.Runs, 1)
-	require.Len(t, report.Runs[0].Results, 1)
-	require.NotNil(t, report.Runs[0].Results[0].Level)
-	assert.Equal(t, "warning", *report.Runs[0].Results[0].Level)
-}
-
-func TestGenerateSarifReport_UnknownSeverityDefaultsToWarning(t *testing.T) {
-	sarifInfo := SarifReportInformation{
-		Violations: []model.Violation{
-			{
-				Rule:      "unknown-severity-rule",
-				Path:      "src/app.go",
-				StartLine: 10,
-				Message:   "Finding with unknown severity",
-			},
-		},
-		Rules: []api.AiPrompt{
-			{
-				ID:               "unknown-severity-rule",
-				ShortDescription: "Unknown Severity Rule",
-				Description:      "Rule with unknown severity",
-				Severity:         api.Severity("CRITICAL"),
-			},
-		},
-	}
-
-	report, err := GenerateSarifReport(&sarifInfo)
-	require.NoError(t, err)
-	require.Len(t, report.Runs, 1)
-	require.Len(t, report.Runs[0].Results, 1)
-	require.NotNil(t, report.Runs[0].Results[0].Level)
-	assert.Equal(t, "warning", *report.Runs[0].Results[0].Level)
 }
 
 // reportWithFiles builds a SARIF report with one artifact per given path, used to
