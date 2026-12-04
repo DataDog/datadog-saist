@@ -140,17 +140,19 @@ func GenerateSarifReport(sarifInformation *SarifReportInformation) (*sarif.Repor
 		}
 	}
 
-	// Build maps of rule ID -> rule description and rule ID -> rule index
+	// Build maps of rule ID -> rule description, rule index, and rule severity
 	ruleDescriptions := make(map[string]string)
 	ruleIndices := make(map[string]int)
+	ruleSeverities := make(map[string]api.Severity)
 	for idx := range sarifInformation.Rules {
 		rule := &sarifInformation.Rules[idx]
 		ruleDescriptions[rule.ID] = rule.ShortDescription
 		ruleIndices[rule.ID] = idx
+		ruleSeverities[rule.ID] = rule.Severity
 	}
 
 	for _, violation := range sarifInformation.Violations {
-		result := createResult(&violation, ruleDescriptions, ruleIndices)
+		result := createResult(&violation, ruleDescriptions, ruleIndices, ruleSeverities)
 		run.AddResult(result)
 	}
 	run.Properties = sarif.Properties{}
@@ -161,13 +163,28 @@ func GenerateSarifReport(sarifInformation *SarifReportInformation) (*sarif.Repor
 	return report, nil
 }
 
-func createResult(violation *model.Violation, ruleDescriptions map[string]string, ruleIndices map[string]int) *sarif.Result {
+func severityToSarifLevel(severity api.Severity) string {
+	switch severity {
+	case api.SeverityError:
+		return "error"
+	case api.SeverityWarning:
+		return "warning"
+	case api.SeverityNotice:
+		return "note"
+	case api.SeverityNone:
+		return "none"
+	default:
+		return "warning"
+	}
+}
+
+func createResult(violation *model.Violation, ruleDescriptions map[string]string, ruleIndices map[string]int, ruleSeverities map[string]api.Severity) *sarif.Result {
 	startLine := int(violation.StartLine)
 	startColumn := int(violation.StartColumn)
 	endLine := int(violation.EndLine)
 	endColumn := int(violation.EndColumn)
 	rule := violation.Rule
-	level := "warning"
+	level := severityToSarifLevel(ruleSeverities[violation.Rule])
 
 	// Location fields are validated upstream in detection.go
 	// All fields (startLine, startColumn, endLine, endColumn) are guaranteed to be > 0
