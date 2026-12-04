@@ -167,8 +167,6 @@ func severityToSarifLevel(severity api.Severity) string {
 	switch severity {
 	case api.SeverityError:
 		return "error"
-	case api.SeverityWarning:
-		return "warning"
 	case api.SeverityNotice:
 		return "note"
 	case api.SeverityNone:
@@ -178,7 +176,12 @@ func severityToSarifLevel(severity api.Severity) string {
 	}
 }
 
-func createResult(violation *model.Violation, ruleDescriptions map[string]string, ruleIndices map[string]int, ruleSeverities map[string]api.Severity) *sarif.Result {
+func createResult(
+	violation *model.Violation,
+	ruleDescriptions map[string]string,
+	ruleIndices map[string]int,
+	ruleSeverities map[string]api.Severity,
+) *sarif.Result {
 	startLine := int(violation.StartLine)
 	startColumn := int(violation.StartColumn)
 	endLine := int(violation.EndLine)
