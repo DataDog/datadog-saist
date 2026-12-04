@@ -69,7 +69,7 @@ func TestCreateResult_WithFingerprint(t *testing.T) {
 	}
 
 	// When no rule description is provided, message should be the violation message
-	result := createResult(&violation, map[string]string{}, map[string]int{})
+	result := createResult(&violation, map[string]string{}, map[string]int{}, map[string]api.Severity{})
 
 	// Verify basic fields
 	assert.NotNil(t, result)
@@ -111,7 +111,7 @@ func TestCreateResult_WithoutFingerprint(t *testing.T) {
 		Fingerprint: "", // No fingerprint
 	}
 
-	result := createResult(&violation, map[string]string{}, map[string]int{})
+	result := createResult(&violation, map[string]string{}, map[string]int{}, map[string]api.Severity{})
 
 	// Verify basic fields
 	assert.NotNil(t, result)
@@ -141,7 +141,7 @@ func TestCreateResult_WithoutCwe(t *testing.T) {
 		Fingerprint: "abcd1234",
 	}
 
-	result := createResult(&violation, map[string]string{}, map[string]int{})
+	result := createResult(&violation, map[string]string{}, map[string]int{}, map[string]api.Severity{})
 
 	assert.NotNil(t, result)
 	assert.Equal(t, "custom-rule", *result.RuleID)
@@ -497,7 +497,7 @@ func TestCreateResult_WithRuleDescription(t *testing.T) {
 		"xss": 0,
 	}
 
-	result := createResult(&violation, ruleDescriptions, ruleIndices)
+	result := createResult(&violation, ruleDescriptions, ruleIndices, map[string]api.Severity{})
 
 	// Verify message is replaced with rule description
 	assert.Equal(t, "Cross-site scripting vulnerability detected", *result.Message.Text)
@@ -574,6 +574,43 @@ func TestGenerateSarifReport_RuleIndex(t *testing.T) {
 	assert.Equal(t, "xss", *result2.RuleID)
 	assert.NotNil(t, result2.RuleIndex)
 	assert.Equal(t, uint(1), *result2.RuleIndex)
+}
+
+func TestGenerateSarifReport_ResultLevelFromRuleSeverity(t *testing.T) {
+	sarifInfo := SarifReportInformation{
+		Violations: []model.Violation{
+			{Rule: "notice-rule", Path: "src/app.go", StartLine: 10, Message: "Notice finding"},
+			{Rule: "error-rule", Path: "src/app.go", StartLine: 20, Message: "Error finding"},
+			{Rule: "warning-rule", Path: "src/app.go", StartLine: 30, Message: "Warning finding"},
+			{Rule: "none-rule", Path: "src/app.go", StartLine: 40, Message: "None finding"},
+			{Rule: "empty-rule", Path: "src/app.go", StartLine: 50, Message: "Empty severity finding"},
+			{Rule: "missing-rule", Path: "src/app.go", StartLine: 60, Message: "Missing rule finding"},
+		},
+		Rules: []api.AiPrompt{
+			{ID: "notice-rule", ShortDescription: "Notice Rule", Severity: api.SeverityNotice},
+			{ID: "error-rule", ShortDescription: "Error Rule", Severity: api.SeverityError},
+			{ID: "warning-rule", ShortDescription: "Warning Rule", Severity: api.SeverityWarning},
+			{ID: "none-rule", ShortDescription: "None Rule", Severity: api.SeverityNone},
+			{ID: "empty-rule", ShortDescription: "Empty Rule"},
+		},
+	}
+
+	report, err := GenerateSarifReport(&sarifInfo)
+	require.NoError(t, err)
+	require.Len(t, report.Runs, 1)
+
+	run := report.Runs[0]
+	require.Len(t, run.Results, 6)
+	assert.Equal(t, "note", *run.Results[0].Level)
+	assert.Equal(t, "error", *run.Results[1].Level)
+	assert.Equal(t, "warning", *run.Results[2].Level)
+	assert.Equal(t, "none", *run.Results[3].Level)
+	assert.Equal(t, "warning", *run.Results[4].Level)
+	assert.Equal(t, "warning", *run.Results[5].Level)
+
+	tagsInterface, ok := run.Tool.Driver.Rules[0].Properties[tagsKey]
+	require.True(t, ok)
+	assert.Contains(t, tagsInterface.([]any), "SEVERITY:NOTICE")
 }
 
 // reportWithFiles builds a SARIF report with one artifact per given path, used to
