@@ -11,7 +11,7 @@ import (
 
 const (
 	testOpenAIModel    = "openai/gpt-4.1-nano"
-	testAnthropicModel = "claude-sonnet-4-5"
+	testAnthropicModel = "claude-sonnet-5-5"
 	testOrgID          = int64(123)
 	testSystemPrompt   = "stable instructions"
 	testStableRule     = "stable rule"

@@ -17,10 +17,8 @@ const (
 	OpenAIGPT52CodexName = "openai-gpt5.2-codex"
 
 	// Anthropic model names
-	Claude45SonnetName      = "claude-sonnet-4-5"
-	Claude45SonnetInputName = "claude-4.5-sonnet"
-	Claude45HaikuName       = "claude-haiku-4-5"
-	Claude45HaikuInputName  = "claude-4.5-haiku"
+	Claude45HaikuName      = "claude-haiku-4-5"
+	Claude45HaikuInputName = "claude-4.5-haiku"
 
 	// Google model names
 	Gemini25ProName       = "gemini-2.5-pro"
@@ -53,7 +51,7 @@ var (
 	OpenAIGPT56Luna  = Model{ID: 14, Name: OpenAIGPT56LunaName, Provider: ProviderOpenAI}
 
 	// Anthropic models
-	Claude45Sonnet = Model{ID: 34, Name: Claude45SonnetName, CLIName: Claude45SonnetInputName, Provider: ProviderAnthropic}
+	Claude55Sonnet = Model{ID: 36, Name: Claude55SonnetName, CLIName: Claude55SonnetInputName, Provider: ProviderAnthropic}
 	Claude45Haiku  = Model{ID: 35, Name: Claude45HaikuName, CLIName: Claude45HaikuInputName, Provider: ProviderAnthropic}
 	// Google models
 	Gemini25Pro      = Model{ID: 51, Name: Gemini25ProName, Provider: ProviderGoogle}
@@ -90,8 +88,8 @@ func GetModel(modelStr string) (Model, error) {
 		return OpenAIGPT52Codex, nil
 	case OpenAIGPT56LunaName:
 		return OpenAIGPT56Luna, nil
-	case Claude45SonnetInputName:
-		return Claude45Sonnet, nil
+	case Claude55SonnetInputName:
+		return Claude55Sonnet, nil
 	case Claude45HaikuInputName:
 		return Claude45Haiku, nil
 	case Gemini25ProName:
@@ -139,7 +137,7 @@ func GetModelOrPassthrough(modelStr string, allowPassthrough bool) (Model, error
 func GetAllModels() []Model {
 	return []Model{
 		OpenAIGPT5Mini, OpenAIGPT52, OpenAIGPT52Codex, OpenAIGPT56Luna,
-		Claude45Sonnet, Claude45Haiku,
+		Claude55Sonnet, Claude45Haiku,
 		Gemini25Pro, Gemini25Flash, Gemini2FlashLite, Gemini3Flash,
 	}
 }
@@ -199,8 +197,8 @@ func (m Model) toDirectProviderFormat() string {
 		return "gemini-2.0-flash-lite-preview"
 	case Gemini3Flash.ID:
 		return Gemini3FlashName
-	case Claude45Sonnet.ID:
-		return Claude45SonnetName
+	case Claude55Sonnet.ID:
+		return Claude55SonnetName
 	case Claude45Haiku.ID:
 		return Claude45HaikuName
 	default:
@@ -224,8 +222,8 @@ func (m Model) toAIGatewayFormat() string {
 		return ProviderOpenAI + "/gpt-5.2-codex"
 	case OpenAIGPT56Luna.ID:
 		return ProviderOpenAI + "/" + OpenAIGPT56LunaAPIModel
-	case Claude45Sonnet.ID:
-		return ProviderAnthropic + "/claude-sonnet-4-5-20250929"
+	case Claude55Sonnet.ID:
+		return ProviderAnthropic + "/" + Claude55SonnetName
 	case Claude45Haiku.ID:
 		return ProviderAnthropic + "/claude-3-haiku-20240307"
 	case Gemini25Pro.ID:

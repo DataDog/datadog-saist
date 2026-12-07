@@ -23,3 +23,27 @@ func TestLunaGatewayModel(t *testing.T) {
 	assert.NoError(t, err)
 	assert.Equal(t, "openai/gpt-5.6-luna", m.ToAPIModelWithFormat(true))
 }
+
+func TestClaude55SonnetDirectProviderModel(t *testing.T) {
+	m, err := GetModelOrPassthrough("claude-5.5-sonnet", false)
+	assert.NoError(t, err)
+	assert.True(t, m.IsAnthropic())
+	assert.False(t, m.IsCustom())
+	assert.Equal(t, "claude-sonnet-5-5", m.ToAPIModel())
+	assert.Contains(t, GetAllModelStrings(), "claude-5.5-sonnet")
+	byID, ok := GetModelByID(m.ID)
+	assert.True(t, ok)
+	assert.Equal(t, m, byID)
+}
+
+func TestClaude55SonnetGatewayModel(t *testing.T) {
+	m, err := GetModelOrPassthrough("claude-5.5-sonnet", true)
+	assert.NoError(t, err)
+	assert.Equal(t, "anthropic/claude-sonnet-5-5", m.ToAPIModelWithFormat(true))
+}
+
+func TestRetiredClaude45SonnetUnsupportedInDirectMode(t *testing.T) {
+	_, err := GetModelOrPassthrough("claude-4.5-sonnet", false)
+	assert.Error(t, err)
+	assert.NotContains(t, GetAllModelStrings(), "claude-4.5-sonnet")
+}
