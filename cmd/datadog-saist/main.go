@@ -34,7 +34,7 @@ func main() {
 	var jwtToken string
 	var orgID int64
 	var repositoryID string
-	var useLocalPrompts bool
+	var localPrompts analysis.LocalPromptOptions
 	var skipIndexing bool
 
 	startTimestamp := time.Now()
@@ -61,8 +61,12 @@ func main() {
 	flag.StringVar(&jwtToken, "jwt-token", "", "JWT Token to use when fetching prompts")
 	flag.Int64Var(&orgID, "org-id", 0, "Datadog organization ID (required with --ai-gateway)")
 	flag.StringVar(&repositoryID, "repository-id", "", "Datadog repository ID (required with --ai-gateway)")
-	flag.BoolVar(&useLocalPrompts, "local-prompts", false,
-		"Use local markdown files for rule content instead of API content")
+	flag.BoolVar(&localPrompts.Enabled, "local-prompts", false,
+		"Use embedded Markdown rules instead of API rules")
+	flag.StringVar(&localPrompts.File, "local-prompt-file", "",
+		"Load only this datadog-<language>-<rule>.md rule (requires --local-prompts)")
+	flag.StringVar(&localPrompts.ExpectedSHA256, "local-prompt-sha256", "",
+		"Require the local prompt file to match this SHA-256")
 	flag.BoolVar(&skipIndexing, "skip-indexing", false,
 		"Disable cross-file context indexing (reduces memory usage; related files will not be included in prompts)")
 	flag.Parse()
@@ -122,7 +126,7 @@ func main() {
 
 	result, err := analysis.RunAnalysis(context.Background(), directory, detectionModelStr, validationModelStr,
 		output, debug, openaiBaseURL, requestTimeoutSec, fileConcurrency, writePrompts, isAIGateway,
-		aiGuardEnabled, apiKey, jwtToken, orgID, repositoryID, useLocalPrompts, skipIndexing)
+		aiGuardEnabled, apiKey, jwtToken, orgID, repositoryID, localPrompts, skipIndexing)
 
 	if err != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "error calling RunAnalysis: %s", err)

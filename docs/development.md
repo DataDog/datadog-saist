@@ -6,6 +6,11 @@ For Datadog contributors, this is the repository-specific application of the [AI
 
 The CLI loads rules from the prompts API by default; `--local-prompts` selects the separately embedded rules. [internal/api/datadog_api.go](../internal/api/datadog_api.go) decodes the API response, including the optional `analysis_filter`. Do not assume embedded rules and current API rules have identical coverage or metadata.
 
+For a local comparison, use `--local-prompts --local-prompt-file /path/to/datadog-go-sqli.md`
+to load a single Markdown rule. The filename determines its rule ID and language globs.
+Pass `--local-prompt-sha256` with the expected digest to make the scan reject any change
+to the file bytes. Without a file, `--local-prompts` loads the embedded rules as usual.
+
 ```text
 Load rules + discover source files + resolve configured scope
   → match language/globs
