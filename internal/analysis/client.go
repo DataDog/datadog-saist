@@ -25,15 +25,33 @@ type AnalysisSummary struct {
 
 type Violation = model.Violation
 
-func configure(ctx context.Context, directory string, detectionModelStr, validationModelStr string,
-	debug bool, baseURL string, requestTimeoutSec, fileConcurrency int, writePrompts, isAIGateway, aiGuardEnabled bool,
-	apiKey string, jwtToken string, orgID int64, repositoryID string, useLocalPrompts bool, skipIndexing bool) (model.AnalysisOptions, error) {
+// LocalPromptOptions selects embedded rules or one explicit local rule.
+type LocalPromptOptions struct {
+	Enabled        bool
+	File           string
+	ExpectedSHA256 string
+}
+
+func (localPrompts LocalPromptOptions) loadRules(ctx context.Context, jwtToken string, debug bool) ([]modelApi.AiPrompt, error) {
+	if !localPrompts.Enabled && localPrompts.File != "" {
+		return nil, fmt.Errorf("--local-prompt-file requires --local-prompts")
+	}
+	if localPrompts.ExpectedSHA256 != "" && localPrompts.File == "" {
+		return nil, fmt.Errorf("--local-prompt-sha256 requires --local-prompt-file")
+	}
+
 	var rules []modelApi.AiPrompt
-	if useLocalPrompts {
+	if localPrompts.File != "" {
+		rule, err := agents.LoadLocalRule(localPrompts.File, localPrompts.ExpectedSHA256)
+		if err != nil {
+			return nil, err
+		}
+		rules = []modelApi.AiPrompt{rule}
+	} else if localPrompts.Enabled {
 		var err error
 		rules, err = agents.LoadLocalRules()
 		if err != nil {
-			return model.AnalysisOptions{}, fmt.Errorf("loading local rules: %w", err)
+			return nil, fmt.Errorf("loading local rules: %w", err)
 		}
 		if debug {
 			log.FromContext(ctx).Infof("Loaded %d local rules from embedded files", len(rules))
@@ -41,18 +59,30 @@ func configure(ctx context.Context, directory string, detectionModelStr, validat
 	} else {
 		datadogAuth, err := api.GetDatadogAuth()
 		if err != nil {
-			return model.AnalysisOptions{}, err
+			return nil, err
 		}
 		if jwtToken != "" {
 			datadogAuth.JWTToken = &jwtToken
 		}
 		rules, err = api.GetPromptsFromApi(ctx, datadogAuth)
 		if err != nil {
-			return model.AnalysisOptions{}, err
+			return nil, err
 		}
 		if debug {
 			log.FromContext(ctx).Infof("Got %d prompts from the Datadog API", len(rules))
 		}
+	}
+	return rules, nil
+}
+
+func configure(ctx context.Context, directory string, detectionModelStr, validationModelStr string,
+	debug bool, baseURL string, requestTimeoutSec, fileConcurrency int, writePrompts, isAIGateway, aiGuardEnabled bool,
+	apiKey, jwtToken string, orgID int64, repositoryID string, localPrompts LocalPromptOptions,
+	skipIndexing bool,
+) (model.AnalysisOptions, error) {
+	rules, err := localPrompts.loadRules(ctx, jwtToken, debug)
+	if err != nil {
+		return model.AnalysisOptions{}, err
 	}
 
 	if _, err := os.Stat(directory); os.IsNotExist(err) {
@@ -139,12 +169,12 @@ func setAPIKey(modelValue model.Model, baseURL, apiKey string) {
 func RunAnalysis(ctx context.Context, directory string, detectionModelStr, validationModelStr, output string,
 	debug bool, baseURL string, requestTimeoutSec, fileConcurrency int, writePrompts, isAIGateway,
 	aiGuardEnabled bool, apiKey string, jwtToken string, orgID int64, repositoryID string,
-	useLocalPrompts bool, skipIndexing bool) (AnalysisSummary, error) {
+	localPrompts LocalPromptOptions, skipIndexing bool) (AnalysisSummary, error) {
 	logger := log.NewDefaultLogger()
 	ctx = ContextWithShimmedLogger(ctx, logger)
 
 	opts, err := configure(ctx, directory, detectionModelStr, validationModelStr, debug, baseURL, requestTimeoutSec,
-		fileConcurrency, writePrompts, isAIGateway, aiGuardEnabled, apiKey, jwtToken, orgID, repositoryID, useLocalPrompts, skipIndexing)
+		fileConcurrency, writePrompts, isAIGateway, aiGuardEnabled, apiKey, jwtToken, orgID, repositoryID, localPrompts, skipIndexing)
 	if err != nil {
 		return AnalysisSummary{}, err
 	}

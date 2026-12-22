@@ -1,9 +1,13 @@
 package agents
 
 import (
+	"crypto/sha256"
 	"embed"
 	"fmt"
 	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/DataDog/datadog-saist/internal/model/api"
@@ -50,16 +54,42 @@ func LoadLocalRules() ([]api.AiPrompt, error) {
 		if err != nil {
 			return nil, fmt.Errorf("reading %s: %w", entry.Name(), err)
 		}
-		name := strings.TrimSuffix(entry.Name(), ".md")
-		rules = append(rules, api.AiPrompt{
-			ID:       strings.Replace(name, "-", "/", 1),
-			Content:  string(content),
-			Globs:    globsForFilename(name),
-			Severity: api.SeverityError,
-			Category: api.CategorySecurity,
-		})
+		rules = append(rules, localRule(entry.Name(), content))
 	}
 	return rules, nil
+}
+
+var localPromptFilename = regexp.MustCompile(`^datadog-[a-z]+-[a-z0-9][a-z0-9_-]*\.md$`)
+
+// LoadLocalRule loads one explicit Markdown file with the same metadata as its
+// embedded counterpart. An expected digest pins the exact bytes being parsed.
+func LoadLocalRule(path, expectedSHA256 string) (api.AiPrompt, error) {
+	filename := filepath.Base(path)
+	if !localPromptFilename.MatchString(filename) {
+		return api.AiPrompt{}, fmt.Errorf("local prompt filename must be datadog-<language>-<rule>.md: %q", filename)
+	}
+	content, err := os.ReadFile(path) // #nosec G304 -- The caller explicitly selects a local CLI rule file.
+	if err != nil {
+		return api.AiPrompt{}, fmt.Errorf("reading local prompt: %w", err)
+	}
+	if len(content) == 0 {
+		return api.AiPrompt{}, fmt.Errorf("local prompt is empty: %q", filename)
+	}
+	if expectedSHA256 != "" && !strings.EqualFold(fmt.Sprintf("%x", sha256.Sum256(content)), expectedSHA256) {
+		return api.AiPrompt{}, fmt.Errorf("local prompt SHA-256 does not match the expected digest: %q", filename)
+	}
+	return localRule(filename, content), nil
+}
+
+func localRule(filename string, content []byte) api.AiPrompt {
+	name := strings.TrimSuffix(filename, ".md")
+	return api.AiPrompt{
+		ID:       strings.Replace(name, "-", "/", 1),
+		Content:  string(content),
+		Globs:    globsForFilename(name),
+		Severity: api.SeverityError,
+		Category: api.CategorySecurity,
+	}
 }
 
 func globsForFilename(name string) []string {
